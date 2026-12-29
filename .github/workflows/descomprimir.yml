@@ -1,0 +1,23 @@
+name: Descomprimir zip
+on:
+  push:
+    paths:
+      - 'video.zip'
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descomprimir y borrar zip
+        run: |
+          unzip -o video.zip
+          rm video.zip
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Descomprimir zip"
+          git push
