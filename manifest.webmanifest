@@ -1,0 +1,30 @@
+{
+  "name": "Analizador de vídeo · panchomira",
+  "short_name": "Analizador vídeo",
+  "description": "Resolución, fotogramas, aspecto, entrelazado, croma y profundidad de color, en tu dispositivo.",
+  "lang": "es",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#0d0e0f",
+  "theme_color": "#202224",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

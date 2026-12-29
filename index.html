@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#202224">
+<meta name="description" content="Analizador de vídeo en castellano: resolución, fotogramas, aspecto, entrelazado, croma y profundidad de color, en tu dispositivo.">
+<link rel="canonical" href="https://video.panchomira.es/">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Analizador vídeo">
+<title>Analizador de vídeo · panchomira</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;0,800;1,700&family=Barlow:wght@400;500;600&family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --room:#0d0e0f;--room-hi:#24272a;--body:#2e3134;--body-hi:#3f4347;--body-lo:#202224;--recess:#17191a;
+  --ink:#eceef0;--ink-dim:#9aa0a6;--ink-faint:#5d6267;
+  --key-hi:#e7e9eb;--key:#c6c9cd;--key-lo:#a9adb2;--key-ink:#1d1f22;
+  --vfd:#74f5e2;--vfd-off:rgba(116,245,226,.13);--vfd-bg:#041210;--red:#ff3b2f;--green:#45f06c;
+  --a-res:#ff9f43;--a-fps:#ff5d73;--a-aspect:#3fe0f0;--a-interlace:#ffe14a;--a-sampling:#ff52e5;--a-depth:#58ff74;--a-info:#74f5e2;
+  --acc:#eceef0;
+  --f-label:"Barlow Condensed","Arial Narrow",sans-serif;--f-body:"Barlow","Helvetica Neue",Arial,sans-serif;
+  --f-osd:"VT323","Courier New",monospace;--f-vfd:"Share Tech Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{background:var(--room)}
+body{margin:0;color:var(--ink);font-family:var(--f-body);-webkit-font-smoothing:antialiased;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button{font:inherit;color:inherit}
+button,[role=button]{min-height:36px}
+/* ✕ volver + pantalla completa */
+.corner{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;gap:8px}
+.corner.right{right:12px}
+.corner a,.corner button{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(20,22,24,.85);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:19px;text-decoration:none;cursor:pointer;backdrop-filter:blur(4px)}
+.corner a:active,.corner button:active{transform:scale(.94)}
+.room{min-height:100%;padding:18px 14px 34px;background:radial-gradient(90% 55% at 50% 0%,var(--room-hi) 0%,transparent 70%),var(--room)}
+.app{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
+/* MONITOR */
+.monitor{--m:16/9;width:min(100%,980px);padding:16px 16px 0;border-radius:16px 16px 6px 6px;position:relative;z-index:1;
+  background:linear-gradient(180deg,#44484c 0%,#35383b 8%,#2c2f32 70%,#26282a 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.5),0 30px 60px -20px rgba(0,0,0,.8);
+  transition:width .45s ease}
+.bezel{padding:12px;border-radius:12px;background:linear-gradient(180deg,#121314,#1b1d1f);
+  box-shadow:inset 0 3px 10px rgba(0,0,0,.9),inset 0 -1px 0 rgba(255,255,255,.06),0 1px 0 rgba(255,255,255,.08)}
+.screen{position:relative;aspect-ratio:var(--m);max-height:62dvh;margin:0 auto;background:#000;border-radius:6px;overflow:hidden;container-type:size;transition:aspect-ratio .45s ease}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block;transform-origin:center}
+.glass{position:absolute;inset:0;pointer-events:none;border-radius:6px;
+  background:radial-gradient(120% 90% at 20% 0%,rgba(255,255,255,.07) 0%,transparent 45%),radial-gradient(140% 140% at 50% 50%,transparent 62%,rgba(0,0,0,.45) 100%)}
+.osd{position:absolute;inset:0;pointer-events:none;padding:3.2% 4%;font-family:var(--f-osd);color:var(--acc);
+  font-size:clamp(11px,5.4cqh,27px);line-height:1.05;text-shadow:2px 2px 0 rgba(0,0,0,.85);
+  display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto}
+.osd i{font-style:normal;background:rgba(0,0,0,.58);padding:0 .3em;white-space:pre}
+.osd-tl{display:grid;justify-items:start;gap:2px;align-content:start}
+.osd-tr{display:grid;justify-items:end;gap:2px;align-content:start;color:#f4f6f7}
+.osd-bl{grid-column:1/-1;grid-row:3;display:grid;justify-items:start;color:#f4f6f7}
+.osd .t{color:var(--acc)}
+.monitor-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 6px 12px}
+.badge{display:flex;align-items:baseline;gap:10px;min-width:0;flex-wrap:wrap}
+.wordmark{font:italic 700 20px/1 var(--f-label);color:var(--ink)}
+.wordmark b{color:var(--vfd)}
+.model{font:600 10px/1.3 var(--f-label);letter-spacing:.16em;color:var(--ink-dim)}
+.leds{display:flex;gap:12px;align-items:center;font:600 9px/1 var(--f-label);letter-spacing:.14em;color:var(--ink-dim)}
+.leds span{display:inline-flex;align-items:center;gap:5px}
+.lamp{width:7px;height:7px;border-radius:50%;background:#2a1f1e;box-shadow:inset 0 1px 1px rgba(0,0,0,.7)}
+.lamp.power.on{background:var(--green);box-shadow:0 0 6px var(--green)}
+.lamp.tally.on{background:var(--red);box-shadow:0 0 8px var(--red)}
+.stand{width:min(42%,300px);height:14px;background:linear-gradient(180deg,#1c1e20,#2a2c2f);clip-path:polygon(8% 0,92% 0,100% 100%,0 100%)}
+/* DECK */
+.deck{width:100%;border-radius:10px;padding:14px 18px 18px;display:grid;gap:14px 22px;
+  grid-template-columns:auto minmax(200px,1fr) auto auto;
+  grid-template-areas:"top top top top" "src vfd trans disp" "modes modes modes modes" "panel panel panel panel" "scopes scopes scopes scopes";
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 1px,transparent 1px 3px),
+    linear-gradient(180deg,var(--body-hi) 0%,var(--body) 10%,var(--body) 75%,var(--body-lo) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -2px 0 rgba(0,0,0,.45),0 24px 50px -18px rgba(0,0,0,.85)}
+.deck.dragover{box-shadow:inset 0 0 0 2px var(--vfd),0 24px 50px -18px rgba(0,0,0,.85)}
+.deck-top{grid-area:top;display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand .wordmark{font-size:26px}
+.chips{display:inline-grid;grid-template-columns:repeat(6,7px);gap:2px}
+.chips i{height:12px;border-radius:1px;display:block}
+.cassette{flex:1 1 260px;max-width:460px;min-width:0;display:grid;gap:5px;padding:8px 12px 7px;cursor:pointer;text-align:left;
+  background:linear-gradient(180deg,#232527,#1a1c1e);border:1px solid #0f1011;border-radius:6px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 1px 0 rgba(255,255,255,.05)}
+.cassette .slot{height:8px;border-radius:4px;background:linear-gradient(180deg,#050505,#141516);box-shadow:inset 0 2px 3px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.07)}
+.cassette .clbl{display:flex;justify-content:space-between;gap:8px;font:600 9.5px/1 var(--f-label);letter-spacing:.16em;color:var(--ink-dim);white-space:nowrap;overflow:hidden}
+.cassette:hover .slot{box-shadow:inset 0 2px 3px rgba(0,0,0,.9),0 0 0 1px rgba(116,245,226,.35)}
+.grp{display:flex;flex-direction:column;gap:7px;min-width:0}
+.grp-keys{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.gsrc{grid-area:src}.gtrans{grid-area:trans}.gmodes{grid-area:modes}.gdisp{grid-area:disp}
+.gt{display:flex;align-items:center;gap:7px;font:600 9.5px/1 var(--f-label);letter-spacing:.18em;color:var(--ink-dim);white-space:nowrap}
+.gt::before,.gt::after{content:"";flex:1 1 8px;min-width:8px;height:5px;border-top:1px solid var(--ink-faint)}
+.gt::before{border-left:1px solid var(--ink-faint)}.gt::after{border-right:1px solid var(--ink-faint)}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:4px}
+.lbl{font:600 9px/1 var(--f-label);letter-spacing:.14em;color:var(--ink-dim);white-space:nowrap}
+.key{--acc-k:var(--acc);position:relative;min-width:52px;height:38px;padding:0 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  border-radius:4px;border:1px solid #0c0d0e;cursor:pointer;color:var(--key-ink);
+  background:linear-gradient(180deg,var(--key-hi) 0%,var(--key) 48%,var(--key-lo) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(0,0,0,.16),0 2px 0 #0e0f10,0 4px 7px rgba(0,0,0,.45);
+  font:700 12.5px/1 var(--f-label);letter-spacing:.07em;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.key .c2{font-size:8.5px;letter-spacing:.1em;opacity:.62;font-weight:600}
+.key:active{transform:translateY(2px);box-shadow:inset 0 1px 3px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.5)}
+.key:focus-visible{outline:2px solid var(--vfd);outline-offset:3px}
+.key .led{position:absolute;top:4px;left:5px;width:5px;height:5px;border-radius:50%;background:#4c4442;box-shadow:inset 0 1px 1px rgba(0,0,0,.55)}
+.key[aria-pressed="true"] .led{background:var(--acc-k);box-shadow:0 0 5px var(--acc-k)}
+.key[aria-pressed="true"]{background:linear-gradient(180deg,#f2f3f4,#d6d9dc 48%,#babec2)}
+.key.dark{background:linear-gradient(180deg,#55595d,#404346 50%,#333639);color:var(--ink)}
+.key.dark[aria-pressed="true"]{background:linear-gradient(180deg,#62666a,#4a4d51 50%,#3b3e41)}
+.key.mode{min-width:78px;flex:1}
+.key.rec{color:var(--red)}
+/* VFD */
+.vfd{grid-area:vfd;align-self:stretch;min-width:0;display:grid;align-content:center;gap:3px;padding:8px 14px;border-radius:6px;border:1px solid #000;
+  background:radial-gradient(120% 140% at 50% 0%,#0a1f1c,var(--vfd-bg) 70%);
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08);
+  font-family:var(--f-vfd);color:var(--vfd);text-shadow:0 0 6px rgba(116,245,226,.55)}
+.vfd-ann{display:flex;gap:10px;flex-wrap:wrap;font-size:10.5px;letter-spacing:.08em}
+.vfd-ann span{color:var(--vfd-off);text-shadow:none}
+.vfd-ann span.on{color:var(--vfd);text-shadow:0 0 6px rgba(116,245,226,.55)}
+.vfd-tc{font-size:clamp(21px,2.9vw,34px);line-height:1;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vfd-tc small{font-size:.42em;letter-spacing:.1em;margin-left:.6em;opacity:.8}
+.vfd-st{font-size:12px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.2em}
+/* PANEL */
+.panel{grid-area:panel;min-width:0;border-radius:7px;padding:10px 14px 14px;display:grid;gap:12px;
+  background:linear-gradient(180deg,var(--recess),#1c1e20);border:1px solid #0c0d0e;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.65),0 1px 0 rgba(255,255,255,.07)}
+.panel-head{display:flex;align-items:center;gap:10px;font:700 11px/1 var(--f-label);letter-spacing:.2em;color:var(--ink-dim)}
+.panel-head .pname{color:var(--acc);text-shadow:0 0 10px color-mix(in srgb,var(--acc) 40%,transparent)}
+.panel-head .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--ink-faint),transparent)}
+.panel-body{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:flex-end}
+.pgrp{display:flex;flex-direction:column;gap:7px;min-width:0}
+.pgrp .grp-keys{gap:6px}
+.pgrp .key{min-width:48px;padding:0 8px}
+.explain{flex:1 1 260px;min-width:0;font-size:14.5px;line-height:1.5;color:#d9dcdf}
+.explain b{color:#fff}.explain em{color:var(--acc)}
+/* SCOPES + INFO */
+.scopes{grid-area:scopes;display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:14px}
+.scope{background:#0a0c0d;border:1px solid #000;border-radius:7px;padding:9px 11px 11px;box-shadow:inset 0 2px 6px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.07)}
+.scope h3{margin:0 0 7px;font:700 10px/1 var(--f-label);letter-spacing:.2em;color:var(--ink-dim)}
+.scope canvas{width:100%;height:104px;display:block;background:#050607;border-radius:3px}
+.info dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+.info dt{color:var(--ink-dim);font:600 10px/1.6 var(--f-label);letter-spacing:.14em;white-space:nowrap}
+.info dd{margin:0;font-family:var(--f-vfd);color:var(--vfd);text-shadow:0 0 5px rgba(116,245,226,.4);overflow-wrap:anywhere}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.presets .key{min-width:0;height:36px}
+footer{padding:16px 4px 4px;text-align:center;color:var(--ink-faint);font:600 11px/1.5 var(--f-label);letter-spacing:.14em}
+footer a{color:var(--ink-dim)}
+.msg{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%) translateY(20px);
+  background:rgba(6,7,8,.94);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:11px 16px;font-size:14px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:70;max-width:calc(100% - 28px);text-align:center}
+.msg.show{opacity:1;transform:translateX(-50%)}
+@media(max-width:900px){
+  .deck{grid-template-columns:1fr 1fr;grid-template-areas:"top top" "vfd vfd" "src trans" "disp disp" "modes modes" "panel panel" "scopes scopes"}
+  .scopes{grid-template-columns:1fr 1fr}.scope.info{grid-column:1/-1}
+  .key.mode{min-width:0;flex:1 1 30%;white-space:normal;text-align:center;line-height:1.1;padding:4px 6px}
+}
+@media(max-width:560px){
+  .room{padding:12px 8px 28px}.deck{padding:12px}.monitor{padding:10px 10px 0}
+  .scopes{grid-template-columns:1fr}.scope canvas{height:92px}
+  .brand .model{display:none}
+}
+</style>
+</head>
+<body>
+<div class="corner right">
+  <button id="fsBtn" type="button" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+  <a href="https://panchomira.es" aria-label="Cerrar y volver a panchomira" title="Volver a panchomira">✕</a>
+</div>
+
+<div class="room"><div class="app">
+  <!-- MONITOR -->
+  <section class="monitor" id="monitor">
+    <div class="bezel"><div class="screen" id="screen">
+      <canvas id="view" width="960" height="540"></canvas>
+      <div class="glass"></div>
+      <div class="osd" id="osd">
+        <div class="osd-tl"><i class="t" id="osdMode">LAB · RESOLUCIÓN</i><i id="osdFmt">1920×1080 · 50p</i></div>
+        <div class="osd-tr"><i id="osdSrc">CARTA DE AJUSTE</i><i id="osdTc">00:00:00:00</i></div>
+        <div class="osd-bl"><i id="osdInfo">4:2:0 · 8 bits · 16:9</i></div>
+      </div>
+    </div></div>
+    <div class="monitor-foot">
+      <div class="badge"><span class="wordmark">panchomira <b>VideoLab</b></span><span class="model">PM DVA-2026 · ANALIZADOR DE VÍDEO DIGITAL</span></div>
+      <div class="leds"><span><i class="lamp power on"></i>ENCENDIDO</span><span><i class="lamp tally" id="tally"></i>EN DIRECTO</span></div>
+    </div>
+  </section>
+  <div class="stand"></div>
+
+  <!-- DECK -->
+  <section class="deck" id="deck">
+    <div class="deck-top">
+      <div class="brand">
+        <span class="chips" aria-hidden="true">
+          <i style="background:var(--a-res)"></i><i style="background:var(--a-fps)"></i><i style="background:var(--a-aspect)"></i>
+          <i style="background:var(--a-interlace)"></i><i style="background:var(--a-sampling)"></i><i style="background:var(--a-depth)"></i>
+        </span>
+        <span class="wordmark">panchomira <b style="color:var(--vfd)">VideoLab</b></span>
+        <span class="model">TODO SE PROCESA EN TU MÓVIL · SIN SUBIR NADA</span>
+      </div>
+      <button class="cassette" id="cassette" type="button" aria-label="Cargar un vídeo o una imagen">
+        <span class="slot"></span>
+        <span class="clbl"><span id="cassetteLbl">INSERTA UN VÍDEO O UNA IMAGEN</span><span>CARGAR ARCHIVO</span></span>
+      </button>
+      <input type="file" id="fileIn" accept="video/*,image/*" hidden>
+    </div>
+
+    <div class="grp gsrc"><div class="gt">FUENTE</div><div class="grp-keys" id="srcKeys"></div></div>
+
+    <div class="vfd" aria-live="off">
+      <div class="vfd-ann" id="vfdAnn"><span data-a="test">CARTA</span><span data-a="file">ARCHIVO</span><span data-a="cam">CÁMARA</span><span data-a="still">FIJO</span><span data-a="slow">LENTO</span><span data-a="zoom">ZOOM</span></div>
+      <div class="vfd-tc"><span id="vfdTc">00:00:00:00</span></div>
+      <div class="vfd-st" id="vfdSt">VideoLab listo · carta de ajuste</div>
+    </div>
+
+    <div class="grp gtrans"><div class="gt">TRANSPORTE</div><div class="grp-keys" id="transKeys"></div></div>
+    <div class="grp gdisp"><div class="gt">PANTALLA</div><div class="grp-keys" id="dispKeys"></div></div>
+
+    <div class="grp gmodes"><div class="gt">MODO LABORATORIO</div><div class="grp-keys" id="modeKeys"></div></div>
+
+    <div class="panel">
+      <div class="panel-head"><span class="pname" id="panelName">RESOLUCIÓN</span><span class="rule"></span><span id="panelFmt">1920×1080</span></div>
+      <div class="panel-body">
+        <div class="pgrp"><div class="gt" id="panelGrpT">LÍNEAS</div><div class="grp-keys" id="panelKeys"></div></div>
+        <p class="explain" id="explain"></p>
+      </div>
+    </div>
+
+    <div class="scopes">
+      <div class="scope"><h3>HISTOGRAMA RGB</h3><canvas id="hist" width="320" height="104"></canvas></div>
+      <div class="scope"><h3>FORMA DE ONDA · LUMA</h3><canvas id="wave" width="320" height="104"></canvas></div>
+      <div class="scope info"><h3>SEÑAL RESULTANTE</h3>
+        <dl>
+          <dt>FORMATO</dt><dd id="iFmt">—</dd>
+          <dt>PÍXELES/FOTOGRAMA</dt><dd id="iPix">—</dd>
+          <dt>SIN COMPRIMIR</dt><dd id="iRaw">—</dd>
+          <dt>H.264 APROX.</dt><dd id="i264">—</dd>
+          <dt>H.265 APROX.</dt><dd id="i265">—</dd>
+          <dt>ARCHIVO</dt><dd id="iFile">Carta de ajuste generada</dd>
+        </dl>
+        <div class="presets" id="presets" aria-label="Presets de televisión"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>CREADO POR © PANCHOMIRA · <a href="https://panchomira.es">PANCHOMIRA.ES</a></footer>
+</div></div>
+<div class="msg" id="msg" role="status"></div>
+
+<video id="vid" playsinline muted loop hidden></video>
+
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var S={
+  source:"test", playing:true, slow:false, zoom:1, osd:true,
+  mode:"res", res:1080, fps:50, aspect:"16:9", scan:"p", chroma:"420", depth:8,
+  fileName:"", fileInfo:""
+};
+var MODES={
+  res:{name:"RESOLUCIÓN",acc:"var(--a-res)",grp:"LÍNEAS",
+    opts:[[144,"144p","muy baja"],[240,"240p",""],[360,"360p",""],[480,"480p","SD"],[576,"576p","PAL"],[720,"720p","HD"],[1080,"1080p","Full HD"],[2160,"2160p","4K UHD"]],
+    txt:"La <b>resolución</b> es cuántos píxeles forman cada fotograma. Baja a <em>240p</em> y fíjate en el texto pequeño y en la estrella de líneas: se deshace. A <em>1080p</em> todo se lee; el salto a <em>2160p (4K)</em> multiplica por cuatro los píxeles y el bitrate sin comprimir."},
+  fps:{name:"FOTOGRAMAS",acc:"var(--a-fps)",grp:"FOTOGRAMAS / SEGUNDO",
+    opts:[[5,"5",""],[12,"12",""],[24,"24","cine"],[25,"25","PAL"],[30,"30",""],[50,"50","TDT HD"],[60,"60",""]],
+    txt:"Los <b>fotogramas por segundo</b> deciden la fluidez. La bola a <em>5 fps</em> va a saltos; a <em>24</em> es cine; la TDT española en HD emite a <em>50</em>, ideal para deporte. Más fps = más datos por segundo."},
+  aspect:{name:"RELACIÓN DE ASPECTO",acc:"var(--a-aspect)",grp:"FORMATO DE PANTALLA",
+    opts:[["4:3","4:3","TV clásica"],["16:9","16:9","panorámico"],["21:9","21:9","cine"],["1:1","1:1","cuadrado"],["9:16","9:16","vertical"]],
+    txt:"La <b>relación de aspecto</b> es la forma del cuadro. <em>4:3</em> era la tele de antes, <em>16:9</em> es el estándar actual y <em>9:16</em> el vertical del móvil. Cambiarla recorta la imagen: lo que queda fuera, se pierde."},
+  scan:{name:"ENTRELAZADO",acc:"var(--a-interlace)",grp:"BARRIDO",
+    opts:[["p","Progresivo","p"],["i","Entrelazado","i"]],
+    txt:"En <b>progresivo (p)</b> cada fotograma va entero. En <b>entrelazado (i)</b> se envían primero las líneas impares y luego las pares: ahorra ancho de banda, pero en movimiento aparecen los dientes de peine que ves en la bola. La TDT SD española aún usa <em>576i</em>."},
+  chroma:{name:"MUESTREO DE CROMA",acc:"var(--a-sampling)",grp:"SUBMUESTREO",
+    opts:[["444","4:4:4","sin pérdida"],["422","4:2:2","broadcast"],["420","4:2:0","TDT/streaming"],["411","4:1:1","DV"],["mono","Mono","sin color"]],
+    txt:"El ojo nota más el brillo que el color, así que el <b>croma</b> se guarda a menor resolución. En <em>4:2:0</em> (TDT, YouTube, IPTV) el texto rojo sobre azul se emborrona; en <em>4:4:4</em> queda perfecto pero ocupa el doble."},
+  depth:{name:"PROFUNDIDAD DE COLOR",acc:"var(--a-depth)",grp:"BITS POR CANAL",
+    opts:[[4,"4 bits","16 tonos"],[6,"6 bits","64"],[8,"8 bits","256 · SDR"],[10,"10 bits","1024 · HDR"],[12,"12 bits","4096"]],
+    txt:"La <b>profundidad</b> es cuántos tonos tiene cada color. A <em>4 bits</em> el degradado se escalona en bandas; a <em>8 bits</em> (SDR) casi no se nota y a <em>10 bits</em> es lo que pide el HDR para cielos suaves."}
+};
+var ASPECTS={"4:3":[4,3],"16:9":[16,9],"21:9":[21,9],"1:1":[1,1],"9:16":[9,16]};
+var CHROMA_BPP={"444":3,"422":2,"420":1.5,"411":1.5,"mono":1};
+var CHROMA_LBL={"444":"4:4:4","422":"4:2:2","420":"4:2:0","411":"4:1:1","mono":"Mono"};
+
+function fmtDims(){
+  var a=ASPECTS[S.aspect], h=S.res, w=Math.round(h*a[0]/a[1]/2)*2;
+  return [w,h];
+}
+function fmtName(){
+  var d=fmtDims();
+  return d[0]+"×"+d[1]+" · "+S.fps+S.scan+" · "+CHROMA_LBL[S.chroma]+" · "+S.depth+" bits · "+S.aspect;
+}
+function mbps(bits){ return bits>=1e9 ? (bits/1e9).toFixed(2).replace(".",",")+" Gbit/s" : (bits/1e6).toFixed(1).replace(".",",")+" Mbit/s"; }
+
+/* ---------- botones ---------- */
+function key(label,sub,pressed,onClick,cls){
+  var b=document.createElement("button");b.type="button";b.className="key"+(cls?" "+cls:"");
+  b.setAttribute("aria-pressed",pressed?"true":"false");
+  b.innerHTML='<i class="led"></i><span>'+label+'</span>'+(sub?'<span class="c2">'+sub+'</span>':"");
+  b.addEventListener("click",onClick);return b;
+}
+function ctl(label,btn){var d=document.createElement("div");d.className="ctl";d.appendChild(btn);
+  var l=document.createElement("span");l.className="lbl";l.textContent=label;d.appendChild(l);return d;}
+
+function renderSrc(){
+  var c=$("srcKeys");c.innerHTML="";
+  [["test","CARTA","ajuste"],["file","ARCHIVO","vídeo/foto"],["cam","CÁMARA","en directo"]].forEach(function(o){
+    c.appendChild(ctl(o[1],key(o[1],o[2],S.source===o[0],function(){setSource(o[0])})));
+  });
+}
+function renderTrans(){
+  var c=$("transKeys");c.innerHTML="";
+  c.appendChild(ctl(S.playing?"PAUSA":"PLAY",key(S.playing?"❚❚":"▶",S.playing?"pausa":"play",S.playing,function(){togglePlay()})));
+  c.appendChild(ctl("FOTOGRAMA",key("⏭","paso",false,function(){stepFrame()})));
+  c.appendChild(ctl("CÁMARA LENTA",key("LENTO","×0,25",S.slow,function(){S.slow=!S.slow;sync()})));
+  c.appendChild(ctl("CAPTURA",key("CAPTURA","PNG",false,function(){snap()}),""));
+}
+function renderDisp(){
+  var c=$("dispKeys");c.innerHTML="";
+  c.appendChild(ctl("OSD",key("OSD","datos",S.osd,function(){S.osd=!S.osd;sync()})));
+  c.appendChild(ctl("ZOOM",key("ZOOM ×"+S.zoom,"ampliar",S.zoom>1,function(){S.zoom=S.zoom>=4?1:S.zoom*2;sync()})));
+  c.appendChild(ctl("COMPLETA",key("⛶","pantalla",false,function(){fullscreen()})));
+}
+function renderModes(){
+  var c=$("modeKeys");c.innerHTML="";
+  Object.keys(MODES).forEach(function(k){
+    var b=key(MODES[k].name,"",S.mode===k,function(){S.mode=k;sync()},"mode dark");
+    b.style.setProperty("--acc-k",MODES[k].acc);
+    c.appendChild(b);
+  });
+}
+function renderPanel(){
+  var m=MODES[S.mode];
+  $("panelName").textContent=m.name;$("panelGrpT").textContent=m.grp;
+  $("explain").innerHTML=m.txt;
+  var c=$("panelKeys");c.innerHTML="";
+  m.opts.forEach(function(o){
+    var cur=S[S.mode]===o[0];
+    var b=key(String(o[1]),o[2],cur,function(){S[S.mode]=o[0];sync()});
+    b.style.setProperty("--acc-k",m.acc);
+    c.appendChild(b);
+  });
+}
+var PRESETS=[
+  ["TDT SD","576i25",{res:576,fps:25,scan:"i",aspect:"16:9",chroma:"420",depth:8}],
+  ["TDT HD","1080p50",{res:1080,fps:50,scan:"p",aspect:"16:9",chroma:"420",depth:8}],
+  ["UHD HDR","2160p50 · 10 bits",{res:2160,fps:50,scan:"p",aspect:"16:9",chroma:"420",depth:10}],
+  ["Cine","1080p24 · 4:2:2",{res:1080,fps:24,scan:"p",aspect:"21:9",chroma:"422",depth:10}],
+  ["Móvil vertical","1080×1920 · 30p",{res:1920,fps:30,scan:"p",aspect:"9:16",chroma:"420",depth:8}],
+  ["TV clásica","576i · 4:3",{res:576,fps:25,scan:"i",aspect:"4:3",chroma:"420",depth:8}]
+];
+function renderPresets(){
+  var c=$("presets");c.innerHTML="";
+  PRESETS.forEach(function(p){
+    var b=key(p[0],p[1],false,function(){
+      Object.keys(p[2]).forEach(function(k){S[k]=p[2][k]});
+      if(!MODES.res.opts.some(function(o){return o[0]===S.res}))S.mode="aspect";
+      toast("Preset aplicado: "+p[0]+" ("+p[1]+")");sync();
+    },"dark");
+    c.appendChild(b);
+  });
+}
+function sync(){
+  document.documentElement.style.setProperty("--acc",MODES[S.mode].acc);
+  var a=ASPECTS[S.aspect];
+  $("monitor").style.setProperty("--m",a[0]+"/"+a[1]);
+  $("screen").style.aspectRatio=a[0]+"/"+a[1];
+  $("screen").style.width=(a[0]<a[1]?"min(100%,420px)":"100%");
+  $("view").style.transform="scale("+S.zoom+")";
+  $("osd").style.display=S.osd?"grid":"none";
+  $("tally").className="lamp tally"+(S.source==="cam"?" on":"");
+  renderSrc();renderTrans();renderDisp();renderModes();renderPanel();renderPresets();
+  updateInfo();updateOsd();
+}
+function updateInfo(){
+  var d=fmtDims(),pix=d[0]*d[1];
+  var raw=pix*S.fps*CHROMA_BPP[S.chroma]*S.depth;
+  $("iFmt").textContent=fmtName();
+  $("iPix").textContent=pix.toLocaleString("es-ES")+" ("+(pix/1e6).toFixed(2).replace(".",",")+" Mpx)";
+  $("iRaw").textContent=mbps(raw);
+  /* estimación orientativa: bits/píxel típicos según códec */
+  var bpp264=S.fps>=50?0.09:0.12, bpp265=bpp264*0.55;
+  $("i264").textContent=mbps(pix*S.fps*bpp264);
+  $("i265").textContent=mbps(pix*S.fps*bpp265);
+  $("iFile").textContent=S.fileInfo||"Carta de ajuste generada";
+  $("panelFmt").textContent=d[0]+"×"+d[1]+" · "+S.fps+S.scan;
+  var ann={test:S.source==="test",file:S.source==="file",cam:S.source==="cam",still:!S.playing,slow:S.slow,zoom:S.zoom>1};
+  document.querySelectorAll("#vfdAnn span").forEach(function(el){el.className=ann[el.dataset.a]?"on":""});
+}
+function updateOsd(){
+  var d=fmtDims();
+  $("osdMode").textContent="LAB · "+MODES[S.mode].name;
+  $("osdFmt").textContent=d[0]+"×"+d[1]+" · "+S.fps+S.scan;
+  $("osdSrc").textContent=S.source==="test"?"CARTA DE AJUSTE":S.source==="cam"?"CÁMARA EN DIRECTO":(S.fileName||"ARCHIVO").toUpperCase().slice(0,26);
+  $("osdInfo").textContent=CHROMA_LBL[S.chroma]+" · "+S.depth+" bits · "+S.aspect+(S.zoom>1?" · ZOOM ×"+S.zoom:"");
+  $("vfdSt").textContent=fmtName()+(S.slow?" · lento ×0,25":"")+(S.playing?"":" · en pausa");
+}
+
+/* ---------- fuentes ---------- */
+var vid=$("vid"), imgEl=null, camStream=null, objUrl=null;
+function toast(t){var m=$("msg");m.textContent=t;m.classList.add("show");clearTimeout(m._t);m._t=setTimeout(function(){m.classList.remove("show")},3200)}
+function stopCam(){if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}}
+function setSource(src){
+  if(src==="file"){$("fileIn").click();return}
+  if(src==="cam"){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("Este navegador no permite usar la cámara aquí.");return}
+    navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false}).then(function(st){
+      stopCam();camStream=st;vid.srcObject=st;vid.play();
+      S.source="cam";S.playing=true;S.fileInfo="Cámara del dispositivo, en directo";
+      $("cassetteLbl").textContent="CÁMARA EN DIRECTO";sync();
+    }).catch(function(){toast("No se pudo abrir la cámara. Revisa el permiso.")});
+    return;
+  }
+  stopCam();vid.pause();vid.removeAttribute("srcObject");
+  S.source="test";S.fileInfo="";$("cassetteLbl").textContent="INSERTA UN VÍDEO O UNA IMAGEN";sync();
+}
+function loadFile(f){
+  if(!f)return;
+  stopCam();
+  if(objUrl)URL.revokeObjectURL(objUrl);
+  objUrl=URL.createObjectURL(f);
+  S.fileName=f.name;S.source="file";S.playing=true;
+  $("cassetteLbl").textContent=f.name.toUpperCase().slice(0,34);
+  var size=(f.size/1048576).toFixed(1).replace(".",",")+" MB";
+  if(f.type.indexOf("image")===0){
+    imgEl=new Image();
+    imgEl.onload=function(){S.fileInfo=f.name+" · "+imgEl.naturalWidth+"×"+imgEl.naturalHeight+" · "+size;sync()};
+    imgEl.src=objUrl;vid.pause();
+  }else{
+    imgEl=null;vid.srcObject=null;vid.src=objUrl;vid.play().catch(function(){});
+    vid.onloadedmetadata=function(){
+      var dur=vid.duration?Math.round(vid.duration)+" s":"";
+      var br=vid.duration?(" · "+mbps(f.size*8/vid.duration)):"";
+      S.fileInfo=f.name+" · "+vid.videoWidth+"×"+vid.videoHeight+(dur?" · "+dur:"")+" · "+size+br;
+      sync();
+    };
+  }
+  sync();
+}
+$("cassette").addEventListener("click",function(){$("fileIn").click()});
+$("fileIn").addEventListener("change",function(e){loadFile(e.target.files[0]);e.target.value=""});
+var deck=$("deck");
+["dragover","dragleave","drop"].forEach(function(ev){
+  deck.addEventListener(ev,function(e){e.preventDefault();
+    deck.classList.toggle("dragover",ev==="dragover");
+    if(ev==="drop"&&e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0]);
+  });
+});
+
+/* ---------- transporte ---------- */
+function togglePlay(){
+  S.playing=!S.playing;
+  if(S.source!=="test"&&!imgEl){if(S.playing)vid.play().catch(function(){});else vid.pause()}
+  sync();
+}
+function stepFrame(){
+  S.playing=false;
+  if(S.source!=="test"&&!imgEl&&vid.duration){vid.pause();vid.currentTime=Math.min(vid.duration,vid.currentTime+1/Math.max(1,S.fps))}
+  else simT+=1/Math.max(1,S.fps);
+  forceFrame=true;sync();
+}
+function snap(){
+  var a=document.createElement("a");
+  a.download="panchomira-videolab-"+fmtDims().join("x")+"-"+S.fps+S.scan+".png";
+  a.href=$("view").toDataURL("image/png");a.click();
+  toast("Captura guardada en PNG ("+fmtDims().join("×")+")");
+}
+function fullscreen(){
+  var el=document.documentElement;
+  if(document.fullscreenElement)document.exitFullscreen();
+  else if(el.requestFullscreen)el.requestFullscreen().catch(function(){toast("Añádela a la pantalla de inicio para verla a pantalla completa.")});
+  else toast("Añádela a la pantalla de inicio para verla a pantalla completa.");
+}
+$("fsBtn").addEventListener("click",fullscreen);
+document.addEventListener("keydown",function(e){
+  if(e.code==="Space"){e.preventDefault();togglePlay()}
+  if(e.key==="f"||e.key==="F")fullscreen();
+});
+
+/* ---------- carta de ajuste ---------- */
+var srcC=document.createElement("canvas");srcC.width=960;srcC.height=540;
+var sctx=srcC.getContext("2d");
+function drawTest(t){
+  var w=960,h=540,x=sctx;
+  var bars=["#c0c0c0","#c0c000","#00c0c0","#00c000","#c000c0","#c00000","#0000c0"];
+  bars.forEach(function(c,i){x.fillStyle=c;x.fillRect(i*w/7,0,w/7+1,h*0.52)});
+  /* degradado para profundidad */
+  var g=x.createLinearGradient(0,0,w,0);
+  g.addColorStop(0,"#000");g.addColorStop(.5,"#808080");g.addColorStop(1,"#fff");
+  x.fillStyle=g;x.fillRect(0,h*0.52,w,h*0.14);
+  var g2=x.createLinearGradient(0,0,w,0);
+  g2.addColorStop(0,"#001a4d");g2.addColorStop(.5,"#0af");g2.addColorStop(1,"#eaf6ff");
+  x.fillStyle=g2;x.fillRect(0,h*0.66,w,h*0.12);
+  /* zona de detalle fino */
+  x.fillStyle="#111";x.fillRect(0,h*0.78,w,h*0.22);
+  x.strokeStyle="#fff";x.lineWidth=1;
+  for(var i=0;i<60;i++){x.beginPath();x.moveTo(i*w/60,h*0.78);x.lineTo(w/2,h);x.stroke()}
+  /* círculo central con estrella */
+  var cx=w/2,cy=h*0.40,R=h*0.27;
+  x.save();x.beginPath();x.arc(cx,cy,R,0,7);x.clip();
+  x.fillStyle="#202226";x.fillRect(cx-R,cy-R,R*2,R*2);
+  for(var a=0;a<36;a++){x.strokeStyle=a%2?"#fff":"#000";x.lineWidth=3;
+    x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a*Math.PI/18)*R,cy+Math.sin(a*Math.PI/18)*R);x.stroke()}
+  x.restore();
+  x.strokeStyle="#fff";x.lineWidth=3;x.beginPath();x.arc(cx,cy,R,0,7);x.stroke();
+  /* bola en movimiento (fps / entrelazado) */
+  var bx=w*0.5+Math.sin(t*1.7)*w*0.38, by=h*0.42+Math.cos(t*2.3)*h*0.16;
+  x.fillStyle="#ff3b2f";x.beginPath();x.arc(bx,by,26,0,7);x.fill();
+  x.fillStyle="#fff";x.beginPath();x.arc(bx-8,by-8,8,0,7);x.fill();
+  /* textos: detalle y croma */
+  x.textAlign="center";
+  x.font="600 19px 'Barlow Condensed',sans-serif";x.fillStyle="#111";
+  x.fillText("Texto pequeño para probar la resolución · 0123456789 · Alicante",cx,h*0.755);
+  x.font="700 30px 'Barlow Condensed',sans-serif";
+  x.fillStyle="#ff0040";x.fillText("ROJO SOBRE AZUL",w*0.20,h*0.63);
+  x.fillStyle="#0040ff";x.fillText("AZUL SOBRE ROJO",w*0.80,h*0.63);
+}
+function drawSource(t){
+  if(S.source==="test"){drawTest(t);return}
+  var el=imgEl||vid;
+  var sw=imgEl?imgEl.naturalWidth:vid.videoWidth, sh=imgEl?imgEl.naturalHeight:vid.videoHeight;
+  if(!sw||!sh){drawTest(t);return}
+  var scale=Math.max(960/sw,540/sh), dw=sw*scale, dh=sh*scale;
+  sctx.fillStyle="#000";sctx.fillRect(0,0,960,540);
+  sctx.drawImage(el,(960-dw)/2,(540-dh)/2,dw,dh);
+}
+
+/* ---------- procesado ---------- */
+var small=document.createElement("canvas"), prev=document.createElement("canvas");
+var view=$("view"), vctx=view.getContext("2d",{willReadFrequently:true});
+function process(){
+  var a=ASPECTS[S.aspect];
+  var W=720, H=Math.round(W*a[1]/a[0]);
+  if(H>720){H=720;W=Math.round(H*a[0]/a[1])}
+  if(view.width!==W||view.height!==H){view.width=W;view.height=H;prev.width=W;prev.height=H}
+  /* resolución simulada: bajar y subir sin suavizar */
+  var scale=Math.min(1,S.res/720);
+  var sw=Math.max(24,Math.round(W*scale)), sh=Math.max(24,Math.round(H*scale));
+  small.width=sw;small.height=sh;
+  var sc=small.getContext("2d");
+  /* recorte al aspecto desde la fuente 16:9 */
+  var sAsp=960/540,tAsp=a[0]/a[1],cw=960,ch=540,cx=0,cy=0;
+  if(tAsp<sAsp){cw=540*tAsp;cx=(960-cw)/2}else{ch=960/tAsp;cy=(540-ch)/2}
+  sc.drawImage(srcC,cx,cy,cw,ch,0,0,sw,sh);
+  vctx.imageSmoothingEnabled=S.res>=720;
+  vctx.drawImage(small,0,0,W,H);
+  /* croma + profundidad + mono sobre píxeles */
+  var need=S.chroma!=="444"||S.depth<10;
+  if(need){
+    var id=vctx.getImageData(0,0,W,H),px=id.data;
+    var block=S.chroma==="422"?2:S.chroma==="420"?2:S.chroma==="411"?4:1;
+    var blockY=S.chroma==="420"?2:1;
+    var levels=Math.pow(2,S.depth), step=255/(levels-1);
+    for(var y=0;y<H;y+=blockY){
+      for(var xx=0;xx<W;xx+=block){
+        /* color medio del bloque */
+        var r=0,g=0,b=0,n=0;
+        for(var dy=0;dy<blockY&&y+dy<H;dy++)for(var dx=0;dx<block&&xx+dx<W;dx++){
+          var i=((y+dy)*W+xx+dx)*4;r+=px[i];g+=px[i+1];b+=px[i+2];n++;
+        }
+        r/=n;g/=n;b/=n;
+        var luma=0.299*r+0.587*g+0.114*b;
+        for(var dy2=0;dy2<blockY&&y+dy2<H;dy2++)for(var dx2=0;dx2<block&&xx+dx2<W;dx2++){
+          var j=((y+dy2)*W+xx+dx2)*4;
+          var l=0.299*px[j]+0.587*px[j+1]+0.114*px[j+2];
+          var R,G,B;
+          if(S.chroma==="mono"){R=G=B=l}
+          else if(block===1){R=px[j];G=px[j+1];B=px[j+2]}
+          else{R=l+(r-luma);G=l+(g-luma);B=l+(b-luma)}
+          if(S.depth<10){R=Math.round(R/step)*step;G=Math.round(G/step)*step;B=Math.round(B/step)*step}
+          px[j]=R;px[j+1]=G;px[j+2]=B;
+        }
+      }
+    }
+    vctx.putImageData(id,0,0);
+  }
+  /* entrelazado: líneas alternas del fotograma anterior + oscurecer */
+  if(S.scan==="i"){
+    var pctx=prev.getContext("2d");
+    for(var ly=1;ly<H;ly+=2)vctx.drawImage(prev,0,ly,W,1,0,ly,W,1);
+    vctx.fillStyle="rgba(0,0,0,.18)";
+    for(var ly2=1;ly2<H;ly2+=2)vctx.fillRect(0,ly2,W,1);
+    pctx.drawImage(view,0,0);
+  }else{
+    prev.getContext("2d").drawImage(view,0,0);
+  }
+}
+/* scopes */
+function scopes(){
+  var W=view.width,H=view.height;
+  var id=vctx.getImageData(0,0,W,H).data;
+  var hr=new Float32Array(256),hg=new Float32Array(256),hb=new Float32Array(256);
+  var waveC=$("wave"),wx=waveC.getContext("2d");
+  wx.fillStyle="#050607";wx.fillRect(0,0,320,104);
+  wx.fillStyle="rgba(116,245,226,.5)";
+  var stepX=Math.max(1,Math.floor(W/160)),stepY=Math.max(1,Math.floor(H/90));
+  for(var y=0;y<H;y+=stepY)for(var x=0;x<W;x+=stepX){
+    var i=(y*W+x)*4,r=id[i],g=id[i+1],b=id[i+2];
+    hr[r]++;hg[g]++;hb[b]++;
+    var l=(0.299*r+0.587*g+0.114*b)/255;
+    wx.fillRect(x/W*320,100-l*96,1.6,1.6);
+  }
+  var hc=$("hist"),hx=hc.getContext("2d");
+  hx.fillStyle="#050607";hx.fillRect(0,0,320,104);
+  var max=1;for(var k=0;k<256;k++)max=Math.max(max,hr[k],hg[k],hb[k]);
+  [["rgba(255,60,60,.75)",hr],["rgba(60,255,110,.65)",hg],["rgba(70,130,255,.75)",hb]].forEach(function(s){
+    hx.fillStyle=s[0];hx.beginPath();hx.moveTo(0,104);
+    for(var k2=0;k2<256;k2++)hx.lineTo(k2/255*320,104-Math.sqrt(s[1][k2]/max)*100);
+    hx.lineTo(320,104);hx.closePath();hx.fill();
+  });
+  hx.strokeStyle="rgba(255,255,255,.18)";hx.beginPath();hx.moveTo(0,104);hx.lineTo(320,104);hx.stroke();
+}
+/* bucle */
+var simT=0,lastFrame=0,lastScope=0,forceFrame=true,startT=performance.now();
+function tc(t){
+  var f=Math.floor((t%1)*S.fps),s=Math.floor(t)%60,m=Math.floor(t/60)%60,h=Math.floor(t/3600);
+  var p=function(n){return String(n).padStart(2,"0")};
+  return p(h)+":"+p(m)+":"+p(s)+":"+p(f);
+}
+function loop(now){
+  requestAnimationFrame(loop);
+  var interval=1000/S.fps*(S.slow?4:1);
+  if(S.playing&&now-lastFrame>=interval){
+    var dt=(now-lastFrame)/1000;lastFrame=now;
+    simT+=Math.min(dt,0.25)*(S.slow?0.25:1);
+    drawSource(simT);process();
+  }else if(forceFrame){
+    forceFrame=false;drawSource(simT);process();
+  }
+  if(now-lastScope>240){lastScope=now;scopes()}
+  var t=(S.source!=="test"&&!imgEl&&vid.duration)?vid.currentTime:simT;
+  $("vfdTc").textContent=tc(t);$("osdTc").textContent=tc(t);
+}
+sync();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
